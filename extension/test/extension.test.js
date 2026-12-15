@@ -182,8 +182,12 @@ test('untrusted fields are escaped and empty results are explicit', () => {
   assert.match(report.findings[0].title,/\uFFFD/);
   const scope = {folder:'<b>workspace</b>',pythonSource:'"<root>"'};
   const rendered=reportHtml(report,scope);
-  assert.doesNotMatch(rendered,/<script>|<a href="command:exit">|<b>workspace<\/b>/);
-  assert.match(rendered,/&lt;script&gt;/);
+  // Check the rendered output directly; this assertion does not filter HTML.
+  for (const fragment of ['<script>', '<a href="command:exit">', '<b>workspace</b>']) {
+    assert.equal(rendered.includes(fragment), false);
+  }
+  assert.ok(rendered.includes('&lt;script&gt;'));
+  assert.ok(rendered.includes('&lt;b&gt;workspace&lt;/b&gt;'));
   assert.match(rendered,/default-src 'none'/);
   assert.match(plainText(parseReport('{"schemaVersion":1,"findings":null}'),scope),/No issues found by the current checks/);
 });
