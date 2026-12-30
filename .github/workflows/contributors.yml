@@ -1,18 +1,14 @@
 name: Update README contributors
 
-# Runs after a pull request is merged into main and adds anyone new to the
-# Contributors section at the end of README.md.
-#
-# pull_request_target is used so that merged pull requests from forks get a
-# token that can push. It is safe here because the job only checks out main
-# (never the pull request's head), runs the script from main, and reads the
-# author's login from the event through an environment variable.
+# Runs after every push to main (which includes each merged pull request) and
+# rebuilds the Contributors section at the end of README.md, adding anyone new.
+# The script reads authors of merged pull requests from the API, so people whose
+# pull requests come from forks are included too.
 # Commits pushed with GITHUB_TOKEN do not start new workflow runs, so this
 # cannot loop.
 
 on:
-  pull_request_target:
-    types: [closed]
+  push:
     branches: [main]
   workflow_dispatch:
 
@@ -24,10 +20,7 @@ concurrency:
 
 jobs:
   update:
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.pull_request.merged == true &&
-       github.event.pull_request.user.type != 'Bot')
+    if: github.event_name == 'workflow_dispatch' || github.actor != 'github-actions[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -35,31 +28,22 @@ jobs:
       pull-requests: read
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          ref: main
 
       - name: Rebuild the contributors list
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
-        run: python3 -I .github/scripts/update_contributors.py --extra "$PR_AUTHOR"
+        run: python3 -I .github/scripts/update_contributors.py
 
       - name: Commit and push if the list changed
-        env:
-          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          if git diff --quiet -- README.md; then
+          if [ -z "$(git status --porcelain -- README.md .github/contributors)" ]; then
             echo "Contributors list is already up to date."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
-          git add README.md
-          if [ -n "$PR_NUMBER" ]; then
-            git commit -m "docs: update README contributors after #$PR_NUMBER"
-          else
-            git commit -m "docs: update README contributors"
-          fi
+          git add -A -- README.md .github/contributors
+          git commit -m "docs: update README contributors"
           for attempt in 1 2 3; do
             if git push origin HEAD:main; then exit 0; fi
             git pull --rebase origin main

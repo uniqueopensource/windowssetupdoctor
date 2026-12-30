@@ -69,15 +69,10 @@ On a Windows runner, after checking out the project, use the [GitHub Marketplace
 
 The optional `report` output is a path to a JSON file on the runner, not a public link.
 
-## Contributors
-
-Thanks to everyone who has helped build Windows Setup Doctor. This list updates itself when a pull request is merged.
-
 <!-- CONTRIBUTORS:START -->
-<table>
-  <tr>
-    <td align="center"><a href="https://github.com/KPhanindraReddy"><img src="https://github.com/KPhanindraReddy.png?size=100" width="80" alt="KPhanindraReddy"/><br/><sub><b>KPhanindraReddy</b></sub></a></td>
-    <td align="center"><a href="https://github.com/9jaDevo"><img src="https://github.com/9jaDevo.png?size=100" width="80" alt="9jaDevo"/><br/><sub><b>9jaDevo</b></sub></a></td>
-  </tr>
-</table>
+<h2>Contributors <img src=".github/contributors/count.svg" alt="2" height="20" align="top"/></h2>
+<p>
+  <a href="https://github.com/KPhanindraReddy" title="KPhanindraReddy"><img src=".github/contributors/kphanindrareddy.svg" width="40" height="40" alt="KPhanindraReddy"/></a>
+  <a href="https://github.com/9jaDevo" title="9jaDevo"><img src=".github/contributors/9jadevo.svg" width="40" height="40" alt="9jaDevo"/></a>
+</p>
 <!-- CONTRIBUTORS:END -->
