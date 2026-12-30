@@ -4,6 +4,8 @@
 
 **Find out why your project won't start on Windows, before changing your machine.**
 
+If it explains a broken setup for you, please [star the repository](https://github.com/uniqueopensource/windowssetupdoctor) so other Windows developers can find it, and tell us what it caught in the [feedback thread](https://github.com/uniqueopensource/windowssetupdoctor/discussions/1).
+
 Windows Setup Doctor compares the project requirements with the Python, pip, Node, and npm that are visible to the current process. When VS Code exposes a selected Python interpreter, the extension can compare it with the extension host's PATH. Running the standalone executable from PowerShell examines that shell's inherited environment instead.
 
 For example, a virtual environment picked in the editor and a different Python found on PATH can explain why a package shows up in one place and not the other. The report shows what it actually found and suggests what to check next.
