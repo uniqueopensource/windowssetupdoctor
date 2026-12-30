@@ -159,11 +159,12 @@ def write_if_changed(path, content):
     return True
 
 
-def render(people):
+def render(people, repo):
     lines = [
         START,
-        '<h2>Contributors <img src=".github/contributors/count.svg" '
-        f'alt="{len(people)}" height="20" align="top"/></h2>',
+        f'<h2>Contributors <a href="https://github.com/{repo}/graphs/contributors">'
+        '<img src=".github/contributors/count.svg" '
+        f'alt="{len(people)}" height="20" align="top"/></a></h2>',
         "<p>",
     ]
     for p in people:
@@ -207,7 +208,7 @@ def main():
             os.remove(os.path.join(assets, name))
             changed = True
 
-    new = pattern.sub(lambda _: render(people), text, count=1)
+    new = pattern.sub(lambda _: render(people, repo), text, count=1)
     if new != text:
         with open(args.readme, "w", encoding="utf-8", newline="\n") as f:
             f.write(new)
