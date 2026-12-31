@@ -7,7 +7,7 @@ on:
     types: [created]
   workflow_run:
     workflows: ["Build and verify Windows Setup Doctor"]
-    types: [completed]
+    types: [requested, completed]
   schedule:
     - cron: '19 * * * *'
   workflow_dispatch:
@@ -31,7 +31,7 @@ on:
 permissions: {}
 jobs:
   bot:
-    if: github.event.sender.type != 'Bot' && inputs.task != 'release-notes'
+    if: github.event.sender.type != 'Bot' && inputs.task != 'release-notes' && (github.event.action != 'requested' || github.event.workflow_run.event == 'pull_request')
     permissions:
       contents: read
       actions: read
@@ -40,6 +40,7 @@ jobs:
       test-command: go test ./...
     secrets:
       BOT_PRIVATE_KEY: ${{ secrets.BOT_PRIVATE_KEY }}
+      DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
   release-notes:
     if: github.event_name == 'workflow_dispatch' && inputs.task == 'release-notes'
     permissions:
