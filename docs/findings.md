@@ -48,7 +48,8 @@ Find the code from your report below. Each example describes one possible cause.
 | `NODE_VERSION_UNVERIFIED` | The scanner could not establish a stable Node version. | A launcher has no usable file version. | Verify the version of the trusted installation directly. |
 | `NODE_RANGE_UNSUPPORTED` | The offline checker cannot interpret the declared range. | The range includes a prerelease qualifier. | Check the complete range with the project's package manager. |
 | `NODE_ENGINE_MISMATCH` | The detected Node version is outside the engine range. | Node 20 is installed but the project requires at least 22. | Select a supported version and rescan in a fresh shell. |
-| `NODE_PIN_UNSUPPORTED` | The checker cannot resolve a pin to a stable version. | An `.nvmrc` file contains an alias such as `lts/*`. | Resolve the alias with the project's trusted version manager. |
+| `NODE_LTS_ALIAS` | The scanner can explain this `.nvmrc` alias offline. | `lts/jod` refers to the Node 22 line; `lts/*` requests the latest long-term support release. | The dated table may be out of date. Named lines are compared by major only; use your version manager for an exact release. |
+| `NODE_PIN_UNSUPPORTED` | The checker cannot resolve a pin to a stable version. | An `.nvmrc` file names an LTS line missing from the built-in table. | Resolve the alias with the project's trusted version manager. |
 | `NODE_PIN_MISMATCH` | The detected version differs from a project pin. | The project pins 20.11.0 but PATH selects 22.14.0. | Check which pin the team uses and switch to the intended release. |
 
 ## Package managers and manifests
