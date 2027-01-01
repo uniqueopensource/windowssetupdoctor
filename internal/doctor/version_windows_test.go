@@ -10,6 +10,14 @@ import (
 	"testing"
 )
 
+func TestPlatformSavedPaths(t *testing.T) {
+	system, _ := platformSavedPaths()
+	lower := strings.ToLower(system)
+	if !strings.Contains(lower, `\system32`) || strings.Contains(lower, "%systemroot%") {
+		t.Errorf("want the expanded system PATH, got %q", system)
+	}
+}
+
 func TestReadsWindowsVersionMetadataWithoutExecuting(t *testing.T) {
 	path := filepath.Join(os.Getenv("SystemRoot"), "System32", "kernel32.dll")
 	if !filepath.IsAbs(path) {

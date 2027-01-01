@@ -49,6 +49,7 @@ Look up a report code in the [finding reference](docs/findings.md) for an exampl
 - Read-only checks with plain text, HTML, and versioned JSON output.
 - Project requirements and executable locations with diagnostic suggestions, not automatic repair.
 - PowerShell's command aliases and functions cannot generally be determined from another process. An extension-host result is not proof of the interpreter an existing terminal uses.
+- On Windows, the scanner reads the system and user PATH values from the registry and compares them with the process PATH. If a saved folder is missing from the process PATH, the report suggests opening a new terminal. Registry access is read-only.
 - Version information is file evidence where available. Finding an executable on PATH does not show that it can start.
 - No telemetry, network API, registry edits, changes to project files, or execution of project binaries. Reports can expose local paths unless redacted. Review even redacted reports before sharing.
 

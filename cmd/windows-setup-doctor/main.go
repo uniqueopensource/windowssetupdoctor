@@ -14,9 +14,9 @@ import (
 
 var version = "dev"
 
-func main() { os.Exit(run(os.Args[1:], os.Stdout, os.Stderr, os.Getenv)) }
+func main() { os.Exit(run(os.Args[1:], os.Stdout, os.Stderr, os.Getenv, nil)) }
 
-func run(args []string, stdout, stderr io.Writer, env func(string) string) int {
+func run(args []string, stdout, stderr io.Writer, env func(string) string, savedPaths func() (string, string)) int {
 	if len(args) > 0 {
 		switch args[0] {
 		case "--version", "version":
@@ -63,7 +63,7 @@ func run(args []string, stdout, stderr io.Writer, env func(string) string) int {
 		return 2
 	}
 	r, err := doctor.Scan(doctor.Options{Workspace: *root, EditorPython: *editor, Path: env("PATH"), PathExt: env("PATHEXT"),
-		VirtualEnv: env("VIRTUAL_ENV"), CondaPrefix: env("CONDA_PREFIX"), Source: *source})
+		VirtualEnv: env("VIRTUAL_ENV"), CondaPrefix: env("CONDA_PREFIX"), Source: *source, SavedPaths: savedPaths})
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 		return 2

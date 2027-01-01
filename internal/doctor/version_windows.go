@@ -14,6 +14,31 @@ import (
 var kernel = syscall.NewLazyDLL("kernel32.dll")
 var querySystemDirectory = kernel.NewProc("GetSystemDirectoryW")
 var queryDriveType = kernel.NewProc("GetDriveTypeW")
+var getRegistryValue = syscall.NewLazyDLL("advapi32.dll").NewProc("RegGetValueW")
+
+func platformSavedPaths() (system, user string) {
+	return readRegistryPath(syscall.HKEY_LOCAL_MACHINE, `SYSTEM\CurrentControlSet\Control\Session Manager\Environment`),
+		readRegistryPath(syscall.HKEY_CURRENT_USER, `Environment`)
+}
+
+func readRegistryPath(root syscall.Handle, subkey string) string {
+	key, err := syscall.UTF16PtrFromString(subkey)
+	if err != nil {
+		return ""
+	}
+	name, _ := syscall.UTF16PtrFromString("Path")
+	// RegGetValueW expands REG_EXPAND_SZ by default. Bound the buffer to
+	// the Windows environment variable limit, including the terminator.
+	const stringTypes = 0x02 // RRF_RT_REG_SZ
+	buf := make([]uint16, 32768)
+	size := uint32(len(buf) * 2)
+	status, _, _ := getRegistryValue.Call(uintptr(root), uintptr(unsafe.Pointer(key)),
+		uintptr(unsafe.Pointer(name)), stringTypes, 0, uintptr(unsafe.Pointer(&buf[0])), uintptr(unsafe.Pointer(&size)))
+	if status != 0 {
+		return ""
+	}
+	return syscall.UTF16ToString(buf)
+}
 
 func platformLocalPath(path string) bool {
 	volume := filepath.VolumeName(path)

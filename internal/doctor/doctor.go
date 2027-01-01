@@ -29,6 +29,9 @@ type Options struct {
 	VirtualEnv   string
 	CondaPrefix  string
 	Source       string
+	// SavedPaths supplies the system and user PATH values. Scan uses the
+	// platform reader when this is nil.
+	SavedPaths func() (system, user string)
 }
 
 type Report struct {
@@ -74,6 +77,9 @@ type scanner struct {
 }
 
 func Scan(o Options) (Report, error) {
+	if o.SavedPaths == nil {
+		o.SavedPaths = platformSavedPaths
+	}
 	return scanner{runtime.GOOS, os.Stat, platformVersion}.scan(o)
 }
 
@@ -113,6 +119,13 @@ func (s scanner) scan(o Options) (Report, error) {
 			"Project requirements and process PATH can be inspected; Windows file versions cannot.", "Run the Windows build in the shell where the problem occurs.")
 	}
 	dirs, limited, skipped := parsePath(o.Path, win)
+	if win && !limited && o.SavedPaths != nil {
+		system, user := o.SavedPaths()
+		if added := newSavedFolders(dirs, system, user); len(added) > 0 {
+			add("PATH_STALE_PROCESS", "info", "Saved PATH includes folders missing from this process",
+				strings.Join(added, "; "), "Open a new terminal and run the scan again. If using an integrated terminal, restart the editor first.")
+		}
+	}
 	if len(skipped) > 0 {
 		add("PATH_SKIPPED", "warning", "Skipped PATH entries ("+strings.Join(skipped, ", ")+")",
 			"These entries were not searched for tools.", "Check that variables expand to absolute folders on local drives.")
@@ -336,10 +349,7 @@ func parsePath(raw string, win bool) ([]string, bool, []string) {
 			continue
 		}
 		v = filepath.Clean(v)
-		key := v
-		if win {
-			key = strings.ToLower(platformLongPath(key))
-		}
+		key := pathKey(v, win)
 		if !seen[key] {
 			seen[key] = true
 			dirs = append(dirs, v)
@@ -356,6 +366,32 @@ func parsePath(raw string, win bool) ([]string, bool, []string) {
 	count("unexpanded", unexpanded)
 	count("too long", tooLong)
 	return dirs, limited, skipped
+}
+
+func newSavedFolders(processDirs []string, system, user string) []string {
+	seen := make(map[string]bool, len(processDirs))
+	for _, dir := range processDirs {
+		seen[pathKey(dir, true)] = true
+	}
+	var added []string
+	for _, saved := range []string{system, user} {
+		folders, _, _ := parsePath(saved, true)
+		for _, dir := range folders {
+			key := pathKey(dir, true)
+			if !seen[key] {
+				added = append(added, dir)
+				seen[key] = true
+			}
+		}
+	}
+	return added
+}
+
+func pathKey(cleanPath string, win bool) string {
+	if win {
+		return strings.ToLower(platformLongPath(cleanPath))
+	}
+	return cleanPath
 }
 
 func (s scanner) lookup(name string, variants, dirs []string, win bool) Tool {

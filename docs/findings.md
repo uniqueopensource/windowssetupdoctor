@@ -7,6 +7,7 @@ Find the code from your report below. Each example describes one possible cause.
 | Code | Meaning | Example | Next step |
 | --- | --- | --- | --- |
 | `WINDOWS_ONLY` | Windows checks are unavailable on this system. | A scan ran in a Linux shell. | Repeat the scan in the Windows terminal where you see the problem. |
+| `PATH_STALE_PROCESS` | A folder in the saved system or user PATH is missing from the process PATH. | An installer updated PATH while the terminal was open. | Open a new terminal and scan again. For an integrated terminal, restart the editor first. |
 | `PATH_SKIPPED` | Some entries could not be searched safely. | A relative folder or an unexpanded `%JAVA_HOME%` appears in PATH. | Check the counts by reason and verify that the expected folders resolve to absolute local paths. |
 | `PATH_LIMIT` | The scanner reached its entry limit. | Repeated tool directories push a needed folder beyond the first 512 entries. | Inspect the process PATH for duplicates and compare it with a fresh terminal. |
 | `PATH_MISSING_FOLDERS` | A listed directory no longer exists. | PATH still includes a directory for an older SDK. | Check whether the SDK moved before changing PATH. |

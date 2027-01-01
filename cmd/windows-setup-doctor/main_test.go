@@ -13,6 +13,8 @@ import (
 
 func emptyEnv(string) string { return "" }
 
+func emptySavedPaths() (string, string) { return "", "" }
+
 func TestInvalidScanOptions(t *testing.T) {
 	for _, tc := range []struct {
 		args []string
@@ -25,7 +27,7 @@ func TestInvalidScanOptions(t *testing.T) {
 		{[]string{"extra"}, "Unexpected argument \"extra\". See --help.\n"},
 	} {
 		var out, stderr bytes.Buffer
-		exit := run(append([]string{"scan"}, tc.args...), &out, &stderr, emptyEnv)
+		exit := run(append([]string{"scan"}, tc.args...), &out, &stderr, emptyEnv, emptySavedPaths)
 		if exit != 2 || out.Len() != 0 || stderr.String() != tc.want {
 			t.Errorf("%q: exit=%d stdout=%q stderr=%q, want exit 2, empty stdout and %q", tc.args, exit, out.String(), stderr.String(), tc.want)
 		}
@@ -38,7 +40,7 @@ func TestCLIProducesJSONAndCanFailOnWarning(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out, stderr bytes.Buffer
-	exit := run([]string{"scan", "--workspace", dir, "--format", "json", "--fail-on", "warning", "--redact"}, &out, &stderr, emptyEnv)
+	exit := run([]string{"scan", "--workspace", dir, "--format", "json", "--fail-on", "warning", "--redact"}, &out, &stderr, emptyEnv, emptySavedPaths)
 	if exit != 1 || stderr.Len() != 0 {
 		t.Fatalf("exit=%d error=%s", exit, stderr.String())
 	}
@@ -71,7 +73,7 @@ func TestCLIFailOnInfo(t *testing.T) {
 			args = append(args, "--fail-on", tc.level)
 		}
 		var out, stderr bytes.Buffer
-		exit := run(args, &out, &stderr, emptyEnv)
+		exit := run(args, &out, &stderr, emptyEnv, emptySavedPaths)
 		if exit != tc.exit || stderr.Len() != 0 || !strings.Contains(out.String(), "PACKAGE_JSON_SKIPPED") {
 			t.Errorf("%v exit=%d, want %d: %s %s", args, exit, tc.exit, out.String(), stderr.String())
 		}
@@ -117,7 +119,7 @@ func TestCLIVersionAndErrors(t *testing.T) {
 		{[]string{"scan", "--editor-python", "relative"}, 2},
 	} {
 		var out, stderr bytes.Buffer
-		if exit := run(tc.args, &out, &stderr, emptyEnv); exit != tc.exit {
+		if exit := run(tc.args, &out, &stderr, emptyEnv, emptySavedPaths); exit != tc.exit {
 			t.Fatalf("%v exit=%d: %s %s", tc.args, exit, out.String(), stderr.String())
 		}
 	}
@@ -129,7 +131,7 @@ func TestCLIPackageManagerOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out, stderr bytes.Buffer
-	if exit := run([]string{"scan", "--workspace", dir}, &out, &stderr, emptyEnv); exit != 0 {
+	if exit := run([]string{"scan", "--workspace", dir}, &out, &stderr, emptyEnv, emptySavedPaths); exit != 0 {
 		t.Fatalf("exit=%d error=%s", exit, stderr.String())
 	}
 	if !strings.Contains(out.String(), "Project Node requirements:\npackage.json packageManager: pnpm\n") {
@@ -150,7 +152,7 @@ func TestCLIProjectNodeTextAndRedaction(t *testing.T) {
 	}
 	var out, stderr bytes.Buffer
 	args := []string{"scan", "--workspace", dir}
-	if exit := run(args, &out, &stderr, emptyEnv); exit != 0 {
+	if exit := run(args, &out, &stderr, emptyEnv, emptySavedPaths); exit != 0 {
 		t.Fatalf("exit=%d error=%s", exit, stderr.String())
 	}
 	want := "Project Node requirements:\npackage.json engines.node: >=20\npackage.json engines.npm: >=10\npackage.json volta.node: 22.14.0\n.nvmrc: 22\n.node-version: 22.13.1\n"
@@ -158,7 +160,7 @@ func TestCLIProjectNodeTextAndRedaction(t *testing.T) {
 		t.Fatalf("missing project requirements: %s", out.String())
 	}
 	out.Reset()
-	if exit := run(append(args, "--redact"), &out, &stderr, emptyEnv); exit != 0 {
+	if exit := run(append(args, "--redact"), &out, &stderr, emptyEnv, emptySavedPaths); exit != 0 {
 		t.Fatalf("exit=%d error=%s", exit, stderr.String())
 	}
 	for _, private := range []string{"Project Node requirements:", ">=20", ">=10", "22.14.0", "22.13.1", dir} {

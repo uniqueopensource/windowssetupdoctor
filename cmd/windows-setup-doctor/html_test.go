@@ -17,7 +17,7 @@ func TestCLIHTMLReport(t *testing.T) {
 	}
 	args := []string{"scan", "--workspace", dir, "--format", "html", "--fail-on", "warning"}
 	var out, stderr bytes.Buffer
-	if exit := run(args, &out, &stderr, emptyEnv); exit != 1 || stderr.Len() != 0 {
+	if exit := run(args, &out, &stderr, emptyEnv, emptySavedPaths); exit != 1 || stderr.Len() != 0 {
 		t.Fatalf("exit=%d error=%s", exit, stderr.String())
 	}
 	for _, want := range []string{"<!doctype html>", "Windows Setup Doctor", "current-process", "NODE_NOT_FOUND",
@@ -33,7 +33,7 @@ func TestCLIHTMLReport(t *testing.T) {
 	}
 
 	out.Reset()
-	if exit := run(append(args, "--redact"), &out, &stderr, emptyEnv); exit != 1 || stderr.Len() != 0 {
+	if exit := run(append(args, "--redact"), &out, &stderr, emptyEnv, emptySavedPaths); exit != 1 || stderr.Len() != 0 {
 		t.Fatalf("exit=%d error=%s", exit, stderr.String())
 	}
 	if !strings.Contains(out.String(), "[redacted]") || !strings.Contains(out.String(), "NODE_NOT_FOUND") {
@@ -52,7 +52,7 @@ func TestCLIHTMLWriteError(t *testing.T) {
 	r.Close()
 	defer w.Close()
 	args := []string{"scan", "--workspace", t.TempDir(), "--format", "html"}
-	if exit := run(args, w, &stderr, emptyEnv); exit != 2 || !strings.Contains(stderr.String(), "Could not write") {
+	if exit := run(args, w, &stderr, emptyEnv, emptySavedPaths); exit != 2 || !strings.Contains(stderr.String(), "Could not write") {
 		t.Errorf("exit=%d error=%s", exit, stderr.String())
 	}
 }
