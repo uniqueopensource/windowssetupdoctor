@@ -166,15 +166,48 @@ func pinsConflict(a, b string) bool {
 	return ok && ok2 && !slices.Equal(first[:shared], second[:shared])
 }
 
+// Named Node release lines from https://github.com/nodejs/Release/blob/main/schedule.json.
+// These are major versions, not exact patch versions or a list of supported releases.
+const nodeLTSTableDate = "2027-01-01"
+
+var nodeLTSMajors = map[string]string{
+	"argon": "4", "boron": "6", "carbon": "8", "dubnium": "10",
+	"erbium": "12", "fermium": "14", "gallium": "16", "hydrogen": "18",
+	"iron": "20", "jod": "22", "krypton": "24", "lithium": "26",
+}
+
+// resolveNVMRCPin explains an LTS selector and returns only what can be compared offline.
+func resolveNVMRCPin(raw string, add func(string, string, string, string, string)) string {
+	name, isLTS := strings.CutPrefix(raw, "lts/")
+	if !isLTS {
+		return raw
+	}
+	const snapshot = " The built-in LTS table (" + nodeLTSTableDate + ") may be out of date."
+	const next = "Use your trusted Node version manager to confirm the exact release."
+	if name == "*" {
+		add("NODE_LTS_ALIAS", "info", "The project uses a Node LTS alias",
+			".nvmrc: lts/* selects the latest long-term support release, not a fixed version. It is not compared offline."+snapshot, next)
+		return ""
+	}
+	if major, known := nodeLTSMajors[name]; known {
+		add("NODE_LTS_ALIAS", "info", "The project uses a Node LTS alias",
+			".nvmrc: "+raw+" means Node "+major+".x; only the major version is compared."+snapshot, next)
+		return major
+	}
+	add("NODE_PIN_UNSUPPORTED", "info", "The Node LTS name is unknown",
+		"The .nvmrc LTS name is not in this offline snapshot."+snapshot, next)
+	return ""
+}
+
 func checkNodeVersions(project ProjectNode, node Tool, add func(string, string, string, string, string)) {
-	pins := []struct{ file, raw string }{
-		{".nvmrc", project.NVMRC},
-		{".node-version", project.NodeVersion},
-		{"package.json volta.node", project.VoltaNode},
+	pins := []struct{ file, raw, version string }{
+		{".nvmrc", project.NVMRC, resolveNVMRCPin(project.NVMRC, add)},
+		{".node-version", project.NodeVersion, project.NodeVersion},
+		{"package.json volta.node", project.VoltaNode, project.VoltaNode},
 	}
 	for i, pin := range pins {
 		for _, other := range pins[i+1:] {
-			if pinsConflict(pin.raw, other.raw) {
+			if pinsConflict(pin.version, other.version) {
 				add("NODE_PINS_CONFLICT", "warning", "Project files declare different Node versions",
 					pin.file+": "+pin.raw+"; "+other.file+": "+other.raw+".",
 					"Align those files with the Node version the project is intended to use.")
@@ -215,11 +248,11 @@ func checkNodeVersions(project ProjectNode, node Tool, add func(string, string, 
 		}
 	}
 	for _, pin := range pins {
-		if pin.raw == "" {
+		if pin.version == "" {
 			continue
 		}
-		_, n, ok := parseVersion(pin.raw, true)
-		matches, _ := compareToken(v, "=", pin.raw)
+		_, n, ok := parseVersion(pin.version, true)
+		matches, _ := compareToken(v, "=", pin.version)
 		if !ok || n == 0 {
 			add("NODE_PIN_UNSUPPORTED", "info", "A Node pin was not resolved to a stable release",
 				pin.file+" uses syntax or an alias that this offline check does not resolve.",

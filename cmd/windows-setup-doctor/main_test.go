@@ -191,3 +191,22 @@ func TestTextReportEscapesTerminalAndBidiControls(t *testing.T) {
 		t.Fatalf("terminal control in report: %q", out.String())
 	}
 }
+
+func TestCLILTSWildcardWithoutNode(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, ".nvmrc"), []byte("lts/*\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	var out, stderr bytes.Buffer
+	args := []string{"scan", "--workspace", dir}
+	if exit := run(args, &out, &stderr, emptyEnv, emptySavedPaths); exit != 0 ||
+		!strings.Contains(out.String(), "latest long-term support") || !strings.Contains(out.String(), "NODE_NOT_FOUND") ||
+		strings.Contains(out.String(), "NODE_PIN_MISMATCH") {
+		t.Fatalf("exit=%d stderr=%s report=%s", exit, stderr.String(), out.String())
+	}
+	out.Reset()
+	if exit := run(append(args, "--redact"), &out, &stderr, emptyEnv, emptySavedPaths); exit != 0 ||
+		strings.Contains(out.String(), "lts/*") || strings.Contains(out.String(), dir) {
+		t.Fatalf("exit=%d stderr=%s redacted=%s", exit, stderr.String(), out.String())
+	}
+}

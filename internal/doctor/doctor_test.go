@@ -237,6 +237,52 @@ func TestNVMRCComments(t *testing.T) {
 	}
 }
 
+func TestNVMRCLTSAliases(t *testing.T) {
+	for _, tc := range []struct {
+		name, pin, other, wantCode, wantDetail string
+		mismatch, conflict                     bool
+	}{
+		{"known matching major", "lts/iron", "20.11", "NODE_LTS_ALIAS", "Node 20", false, false},
+		{"known different major", "lts/jod", "20", "NODE_LTS_ALIAS", "Node 22", true, true},
+		{"newest named line", "lts/lithium", "26.1", "NODE_LTS_ALIAS", "Node 26", true, false},
+		{"rolling alias", "lts/*", "22", "NODE_LTS_ALIAS", "latest long-term support", false, false},
+		{"unknown name", "lts/new-name", "22", "NODE_PIN_UNSUPPORTED", "not in", false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			makeFile(t, root, ".nvmrc", tc.pin+" # team pin\n")
+			makeFile(t, root, ".node-version", tc.other)
+			node := makeFile(t, root, filepath.Join("bin", "node.exe"), "not an executable")
+			r, err := mockWindows().scan(Options{Workspace: root, Path: filepath.Dir(node)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if r.Node.NVMRC != tc.pin || hasCode(r, "NODE_PINS_CONFLICT") != tc.conflict {
+				t.Fatalf("pin=%q findings=%+v", r.Node.NVMRC, r.Findings)
+			}
+			found, mismatch := false, false
+			for _, f := range r.Findings {
+				if f.Code == tc.wantCode {
+					found = true
+					if f.Severity != "info" || !strings.Contains(f.Detail, tc.wantDetail) ||
+						!strings.Contains(f.Detail, "out of date") || !strings.Contains(f.Detail, nodeLTSTableDate) {
+						t.Errorf("alias message: %+v", f)
+					}
+				}
+				if f.Code == "NODE_PIN_MISMATCH" && strings.Contains(f.Detail, ".nvmrc") {
+					mismatch = true
+				}
+				if f.Code == "NODE_PIN_UNSUPPORTED" && f.Code != tc.wantCode {
+					t.Errorf("unexpected unsupported finding: %+v", f)
+				}
+			}
+			if !found || mismatch != tc.mismatch {
+				t.Errorf("expected %s, mismatch=%t: %+v", tc.wantCode, tc.mismatch, r.Findings)
+			}
+		})
+	}
+}
+
 func TestVoltaNode(t *testing.T) {
 	cases := []struct {
 		name, volta, engines, nvmrc, nodeVersion string
