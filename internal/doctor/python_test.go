@@ -6,6 +6,73 @@ import (
 	"testing"
 )
 
+func TestUVProjectWithoutPathPython(t *testing.T) {
+	dir := t.TempDir()
+	makeFile(t, dir, "uv.lock", strings.Repeat(" ", maxConfig+1))
+	makeFile(t, dir, "uv.exe", "not an executable")
+	s := mockWindows()
+	s.ver = func(path string) (string, string) {
+		t.Fatalf("unexpected version probe: %s", path)
+		return "", ""
+	}
+	scan := func() Finding {
+		t.Helper()
+		r, err := s.scan(Options{Workspace: dir, Path: dir})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(r.Findings) != 1 || r.Findings[0].Code != "PYTHON_UV_PROJECT" || r.Findings[0].Severity != "info" {
+			t.Fatalf("expected only uv guidance, got %+v", r.Findings)
+		}
+		if r.Redacted().Findings[0].Detail != "[redacted]" {
+			t.Fatal("uv details were not redacted")
+		}
+		return r.Findings[0]
+	}
+	if f := scan(); !strings.Contains(f.Detail, "outside PATH") {
+		t.Errorf("missing explanation: %+v", f)
+	}
+	makeFile(t, dir, ".python-version", "3.12\r\n")
+	makeFile(t, dir, "pyproject.toml", "[project]\nrequires-python = '>=3.11'\n")
+	if f := scan(); !strings.Contains(f.Detail, "3.12") || !strings.Contains(f.Detail, ">=3.11") {
+		t.Errorf("missing project versions: %+v", f)
+	}
+	makeFile(t, dir, ".python-version", "private-selector")
+	makeFile(t, dir, "pyproject.toml", "[project]\nrequires-python = 'private-selector'\n")
+	if f := scan(); strings.Contains(f.Detail, "private-selector") {
+		t.Errorf("unexpected raw project text: %+v", f)
+	}
+}
+
+func TestUVProjectKeepsPathChecks(t *testing.T) {
+	dir := t.TempDir()
+	makeFile(t, dir, "uv.lock", "version = 1\n")
+	makeFile(t, dir, "python.exe", "fixture")
+	makeFile(t, dir, ".python-version", "3.13")
+	makeFile(t, dir, "pyproject.toml", "[project]\nrequires-python = '>=3.13'\n")
+	s := mockWindows()
+	s.ver = func(string) (string, string) { return "3.12.10150.1013", "windows-file-version" }
+	r, err := s.scan(Options{Workspace: dir, Path: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	requireCodes(t, r, "PYTHON_UV_PROJECT", "PYTHON_PIN_MISMATCH", "PYTHON_REQUIRES_MISMATCH")
+}
+
+func TestUVLockDirectoryIsNotAProjectMarker(t *testing.T) {
+	dir := t.TempDir()
+	makeFile(t, dir, filepath.Join("uv.lock", "file"), "")
+	makeFile(t, dir, "pyproject.toml", "[project]\n")
+	r, err := mockWindows().scan(Options{Workspace: dir, Path: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	requireCodes(t, r, "PYTHON_NOT_FOUND")
+	if hasCode(r, "PYTHON_UV_PROJECT") {
+		t.Fatal("directory mistaken for uv.lock")
+	}
+}
+
 func TestPythonVersionPin(t *testing.T) {
 	for _, tc := range []struct {
 		pin, version, want string

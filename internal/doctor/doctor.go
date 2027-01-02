@@ -193,7 +193,12 @@ func (s scanner) scan(o Options) (Report, error) {
 		existsConfig(realRoot, ".python-version") || o.EditorPython != "" || o.VirtualEnv != "" || o.CondaPrefix != ""
 	rootVenvFound := existsConfig(realRoot, filepath.Join(".venv", "pyvenv.cfg")) || existsConfig(realRoot, filepath.Join("venv", "pyvenv.cfg"))
 	pyProject = pyProject || rootVenvFound
-	if python.Path == "" && pyProject {
+	uvProject := isUVProject(realRoot)
+	if uvProject {
+		add("PYTHON_UV_PROJECT", "info", "This project has a uv.lock file", uvPythonDetail(realRoot, python),
+			"Check .python-version and the project's requires-python setting. The scanner did not run uv or verify its interpreter.")
+	}
+	if python.Path == "" && pyProject && !uvProject {
 		add("PYTHON_NOT_FOUND", "warning", "Python was not found on this process's PATH",
 			"No matching executable was found in the inspected absolute PATH entries.", "Select or install the project's Python and open a new terminal; if the project uses a virtual environment, activate it there.")
 	} else if isStoreAlias(python.Path, win) {
