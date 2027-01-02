@@ -1,6 +1,7 @@
 package doctor
 
 import (
+	"encoding/binary"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -168,6 +169,12 @@ func TestPythonShims(t *testing.T) {
 				}
 				return "3.12.10150.1013", "windows-file-version"
 			}
+			s.bits = func(p string) int {
+				if filepath.Ext(p) != ".exe" {
+					t.Fatalf("tried to inspect PE headers for a shim: %s", p)
+				}
+				return 64
+			}
 			r, err := s.scan(Options{Workspace: root, Path: shims + ";" + bin, PathExt: tc.exts})
 			if err != nil {
 				t.Fatal(err)
@@ -182,6 +189,76 @@ func TestPythonShims(t *testing.T) {
 			}
 			if strings.Contains(tc.exts, ".EXE") && (len(py.Candidates) != 2 || py.Candidates[1] != real) {
 				t.Fatalf("lost the later executable: %+v", py.Candidates)
+			}
+		})
+	}
+}
+
+func makePEFixture(machine, magic uint16) string {
+	buf := make([]byte, 0x80+26)
+	buf[0], buf[1] = 'M', 'Z'
+	binary.LittleEndian.PutUint32(buf[0x3c:0x40], 0x80)
+	copy(buf[0x80:0x84], "PE\x00\x00")
+	binary.LittleEndian.PutUint16(buf[0x84:0x86], machine)
+	binary.LittleEndian.PutUint16(buf[0x94:0x96], 2)
+	binary.LittleEndian.PutUint16(buf[0x98:0x9a], magic)
+	return string(buf)
+}
+
+func TestPython32Bit(t *testing.T) {
+	badOffset := make([]byte, 0x80+26)
+	badOffset[0], badOffset[1] = 'M', 'Z'
+	binary.LittleEndian.PutUint32(badOffset[0x3c:0x40], 0xffffffff)
+
+	badSig := []byte(makePEFixture(peMachineI386, peMagic32))
+	copy(badSig[0x80:0x84], "NE\x00\x00")
+
+	zeroOpt := []byte(makePEFixture(peMachineI386, peMagic32))
+	binary.LittleEndian.PutUint16(zeroOpt[0x94:0x96], 0)
+
+	for _, tc := range []struct {
+		name, content string
+		wantFinding   bool
+	}{
+		{"32-bit x86", makePEFixture(peMachineI386, peMagic32), true},
+		{"32-bit ARMNT", makePEFixture(peMachineARMNT, peMagic32), true},
+		{"64-bit AMD64", makePEFixture(peMachineAMD64, peMagic64), false},
+		{"64-bit ARM64", makePEFixture(peMachineARM64, peMagic64), false},
+		{"mismatched 32-bit machine with PE32+ magic", makePEFixture(peMachineI386, peMagic64), false},
+		{"mismatched 64-bit machine with PE32 magic", makePEFixture(peMachineAMD64, peMagic32), false},
+		{"non-PE signature", string(badSig), false},
+		{"out-of-range PE offset", string(badOffset), false},
+		{"missing optional header", string(zeroOpt), false},
+		{"non-PE text", "not an executable", false},
+		{"truncated DOS header", "MZ\x00\x00", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			exe := makeFile(t, root, filepath.Join("py", "python.exe"), tc.content)
+			r, err := mockWindows().scan(Options{Workspace: root, Path: filepath.Dir(exe)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !tc.wantFinding {
+				if hasCode(r, "PYTHON_32BIT") {
+					t.Fatalf("unexpected PYTHON_32BIT finding: %+v", r.Findings)
+				}
+				return
+			}
+			if len(r.Findings) != 1 {
+				t.Fatalf("expected one finding, got %+v", r.Findings)
+			}
+			f := r.Findings[0]
+			if f.Code != "PYTHON_32BIT" || f.Severity != "warning" {
+				t.Fatalf("unexpected finding: %+v", f)
+			}
+			lower := strings.ToLower(f.Detail)
+			if !strings.Contains(f.Detail, exe) || !strings.Contains(lower, "pip") || !strings.Contains(lower, "failed building wheel") {
+				t.Errorf("detail should name the executable and explain the pip error: %+v", f)
+			}
+			redacted := r.Redacted().Findings[0]
+			if redacted.Detail != "[redacted]" || strings.Contains(redacted.Title, exe) || strings.Contains(redacted.Fix, exe) {
+				t.Errorf("finding leaked path after redaction: %+v", redacted)
 			}
 		})
 	}

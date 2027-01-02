@@ -27,7 +27,7 @@ func mockWindows() scanner {
 			return "20.11.0", "windows-file-version"
 		}
 		return "", ""
-	}}
+	}, bits: readPEBitness}
 }
 
 func hasCode(r Report, code string) bool {
@@ -328,12 +328,13 @@ func TestWindowsAppsEntryIsNotProbed(t *testing.T) {
 	probed := false
 	s := mockWindows()
 	s.ver = func(p string) (string, string) { probed = true; return "", "" }
+	s.bits = func(p string) int { probed = true; return 0 }
 	r, err := s.scan(Options{Workspace: root, Path: filepath.Dir(alias) + ";" + filepath.Dir(bin)})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if probed {
-		t.Fatal("alias version metadata should not be inspected")
+		t.Fatal("alias version or PE metadata should not be inspected")
 	}
 	requireCodes(t, r, "PYTHON_WINDOWS_APPS_ALIAS", "PYTHON_MULTIPLE_PATHS")
 }
