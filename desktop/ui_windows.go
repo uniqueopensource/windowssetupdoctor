@@ -39,6 +39,7 @@ const (
 	idBrowse         = 101
 	idScan           = 102
 	idRedact         = 103
+	idSave           = 104
 	bifReturnOnlyDir = 0x0001
 	bifNewDialog     = 0x0040
 	bifNonewFolder   = 0x0200
@@ -111,9 +112,9 @@ type browseInfo struct {
 type appState struct {
 	instance, main                                       uintptr
 	header, intro, label, project, browse, scan, private uintptr
-	status, output, footer                               uintptr
+	save, status, output, footer                         uintptr
 	headerFont, controlFont, monoFont                    uintptr
-	path                                                 string
+	path, report                                         string
 	dpi                                                  int
 	busy                                                 bool
 	cancel                                               context.CancelFunc
@@ -214,6 +215,7 @@ func addControls() bool {
 	app.browse = control("BUTTON", "&Browse…", 0, wsTabStop, idBrowse)
 	app.scan = control("BUTTON", "&Scan setup", 0, wsTabStop, idScan)
 	app.private = control("BUTTON", "&Hide private paths in the report", 0, bsAutoCheckBox|wsTabStop, idRedact)
+	app.save = control("BUTTON", "Sa&ve report…", 0, wsTabStop, idSave)
 	app.status = control("STATIC", "Ready to scan", 0, 0, 0)
 	app.output = control("EDIT", "Choose a folder, then select Scan setup.\r\n\r\nThe report shows findings and practical next steps.", wsExClientEdge,
 		esReadOnly|esMultiLine|esAutoVScroll|wsVScroll|wsTabStop, 0)
@@ -222,7 +224,7 @@ func addControls() bool {
 	app.controlFont = font("Segoe UI", 16, 400)
 	app.headerFont = font("Segoe UI", 32, 700)
 	app.monoFont = font("Consolas", 15, 400)
-	for _, hwnd := range []uintptr{app.intro, app.label, app.project, app.browse, app.scan, app.private, app.status, app.footer} {
+	for _, hwnd := range []uintptr{app.intro, app.label, app.project, app.browse, app.scan, app.private, app.save, app.status, app.footer} {
 		if hwnd == 0 {
 			return false
 		}
@@ -235,6 +237,7 @@ func addControls() bool {
 	sendMessage.Call(app.output, wmSetFont, app.monoFont, 1)
 	sendMessage.Call(app.private, bmSetCheck, bstChecked, 0)
 	enableWindow.Call(app.scan, 0)
+	enableWindow.Call(app.save, 0)
 	return true
 }
 
@@ -277,7 +280,8 @@ func positionControls() {
 	loc(app.project, margin, scale(132), available-button-gap, scale(30))
 	loc(app.browse, width-margin-button, scale(130), button, scale(32))
 	loc(app.scan, margin, scale(178), button, scale(32))
-	loc(app.private, margin+button+scale(16), scale(182), available-button-scale(16), scale(25))
+	loc(app.private, margin+button+scale(16), scale(182), available-2*button-scale(16)-gap, scale(25))
+	loc(app.save, width-margin-button, scale(178), button, scale(32))
 	loc(app.status, margin, scale(226), available, scale(24))
 	loc(app.output, margin, scale(257), available, height-scale(307))
 	loc(app.footer, margin, height-scale(37), available, scale(26))
@@ -287,6 +291,17 @@ func update(hwnd uintptr, value string) {
 	s := wide(value)
 	setWindowText.Call(hwnd, ptr(s))
 	runtime.KeepAlive(s)
+}
+
+// Keep the exact text rendered by the scan, including any redaction.
+func showReport(text string) {
+	app.report = text
+	update(app.output, text)
+	if text == "" {
+		enableWindow.Call(app.save, 0)
+	} else {
+		enableWindow.Call(app.save, 1)
+	}
 }
 
 func showError(value string) {
@@ -307,6 +322,17 @@ func windowProc(hwnd, message, wparam, lparam uintptr) uintptr {
 			case idBrowse:
 				if !app.busy {
 					choose()
+				}
+				return 0
+			case idSave:
+				if err := saveReport(app.report, chooseReportPath); err != nil {
+					showError(err.Error())
+				}
+				return 0
+			case idRedact:
+				if app.report != "" {
+					showReport("")
+					update(app.status, "Scan again to apply the privacy setting.")
 				}
 				return 0
 			case idScan:
@@ -339,7 +365,7 @@ func windowProc(hwnd, message, wparam, lparam uintptr) uintptr {
 				default:
 					update(app.status, fmt.Sprintf("Scan complete · %d findings", result.count))
 				}
-				update(app.output, result.contents)
+				showReport(result.contents)
 			}
 		default:
 		}
@@ -372,6 +398,7 @@ func choose() {
 		update(app.status, err.Error())
 		return
 	}
+	showReport("")
 	app.path = local
 	update(app.project, local)
 	update(app.status, "Ready to scan")
@@ -418,6 +445,7 @@ func localDrivePath(path string) bool {
 }
 
 func startScan() {
+	showReport("")
 	app.busy = true
 	enableWindow.Call(app.scan, 0)
 	enableWindow.Call(app.browse, 0)

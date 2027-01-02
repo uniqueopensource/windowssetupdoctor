@@ -16,7 +16,7 @@ go build -trimpath -ldflags '-s -w -X main.version=1.0.0' -o desktop/build/porta
 & ./desktop/build/portable/WindowsSetupDoctorApp.exe
 ```
 
-Keep the two files together. Browse to a project on a local drive and use **Scan setup**. Hide private paths is on by default. Clear it if you need to see the exact local paths. Results are selectable text; review them before sharing. The app sees its own process environment, not an already open shell's aliases or an editor's selected interpreter. Scan from an active shell or trusted VS Code project to inspect those contexts instead.
+Keep the two files together. Browse to a project on a local drive and use **Scan setup**. Hide private paths is on by default. Clear it if you need to see the exact local paths. After a successful scan, **Save report** writes the displayed text to a UTF-8 file. If you change the privacy setting, scan again before saving. Review the report before sharing it. The app sees its own process environment, not an already open shell's aliases or an editor's selected interpreter. Scan from an active shell or trusted VS Code project to inspect those contexts instead.
 
 ## Store packaging
 
