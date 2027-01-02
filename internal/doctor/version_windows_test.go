@@ -5,6 +5,7 @@ package doctor
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"syscall"
 	"testing"
@@ -29,6 +30,47 @@ func TestReadsWindowsVersionMetadataWithoutExecuting(t *testing.T) {
 	v, source := platformVersion(path)
 	if v == "" || source != "windows-file-version" {
 		t.Fatalf("could not read Windows file metadata: %q %q", v, source)
+	}
+}
+
+func TestReadsWindowsBitnessWithoutExecuting(t *testing.T) {
+	sysRoot := os.Getenv("SystemRoot")
+	if !filepath.IsAbs(sysRoot) {
+		t.Fatal("Windows SystemRoot is unavailable")
+	}
+	sys64 := filepath.Join(sysRoot, "System32", "kernel32.dll")
+	wantSys := 64
+	if runtime.GOARCH == "386" || runtime.GOARCH == "arm" {
+		wantSys = 32
+	}
+	if got := platformBitness(sys64); got != wantSys {
+		t.Fatalf("platformBitness(%s) = %d, want %d", sys64, got, wantSys)
+	}
+	sys32 := filepath.Join(sysRoot, "SysWOW64", "kernel32.dll")
+	if _, err := os.Stat(sys32); err == nil {
+		if got := platformBitness(sys32); got != 32 {
+			t.Fatalf("platformBitness(%s) = %d, want 32", sys32, got)
+		}
+	}
+	if got := platformBitness(filepath.Join(t.TempDir(), "missing.exe")); got != 0 {
+		t.Fatalf("missing file returned %d, want 0", got)
+	}
+
+	root := t.TempDir()
+	py32 := makeFile(t, root, filepath.Join("py32", "python.exe"), makePEFixture(peMachineI386, peMagic32))
+	r32, err := Scan(Options{Workspace: root, Path: filepath.Dir(py32), SavedPaths: func() (string, string) { return "", "" }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	requireCodes(t, r32, "PYTHON_32BIT")
+
+	py64 := makeFile(t, root, filepath.Join("py64", "python.exe"), makePEFixture(peMachineAMD64, peMagic64))
+	r64, err := Scan(Options{Workspace: root, Path: filepath.Dir(py64), SavedPaths: func() (string, string) { return "", "" }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if hasCode(r64, "PYTHON_32BIT") {
+		t.Fatalf("64-bit Python triggered PYTHON_32BIT: %+v", r64.Findings)
 	}
 }
 

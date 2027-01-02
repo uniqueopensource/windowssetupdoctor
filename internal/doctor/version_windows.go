@@ -4,7 +4,6 @@ package doctor
 
 import (
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 	"syscall"
@@ -85,12 +84,8 @@ func platformLongPath(path string) string {
 // diagnosed binary into this process or executing its entry point. DLL lookup
 // is restricted to the Windows system directory.
 func platformVersion(path string) (string, string) {
-	canonicalPath, err := filepath.EvalSymlinks(path)
-	if err != nil || !platformLocalPath(canonicalPath) {
-		return "", ""
-	}
-	fi, err := os.Stat(canonicalPath)
-	if err != nil || !fi.Mode().IsRegular() || fi.Size() <= 0 || fi.Size() > 200<<20 {
+	canonicalPath, local := localBinary(path)
+	if !local {
 		return "", ""
 	}
 	var sysdir [32768]uint16
@@ -150,4 +145,10 @@ func platformVersion(path string) (string, string) {
 		return "", ""
 	}
 	return fmt.Sprintf("%d.%d.%d.%d", ms>>16, ms&0xffff, ls>>16, ls&0xffff), "windows-file-version"
+}
+
+// platformBitness reports 32 or 64 from a local PE binary's headers without
+// loading or executing it.
+func platformBitness(path string) int {
+	return readPEBitness(path)
 }

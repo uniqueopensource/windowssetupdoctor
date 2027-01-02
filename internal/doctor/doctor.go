@@ -74,13 +74,14 @@ type scanner struct {
 	goos string
 	stat func(string) (os.FileInfo, error)
 	ver  func(string) (string, string)
+	bits func(string) int
 }
 
 func Scan(o Options) (Report, error) {
 	if o.SavedPaths == nil {
 		o.SavedPaths = platformSavedPaths
 	}
-	return scanner{runtime.GOOS, os.Stat, platformVersion}.scan(o)
+	return scanner{runtime.GOOS, os.Stat, platformVersion, platformBitness}.scan(o)
 }
 
 func (s scanner) scan(o Options) (Report, error) {
@@ -201,6 +202,9 @@ func (s scanner) scan(o Options) (Report, error) {
 			python.Path+" may be a Microsoft Store alias; it was not executed.", "Check which Python should run. If the entry redirects to the Store rather than your intended install, use Manage App Execution Aliases or adjust the order of your user PATH.")
 	}
 	if python.Path != "" {
+		if win && strings.EqualFold(filepath.Ext(python.Path), ".exe") && !isStoreAlias(python.Path, win) {
+			checkPythonBitness(python, s.bits, add)
+		}
 		checkPythonPin(realRoot, python, add)
 		checkRequiresPython(realRoot, python, add)
 		checkToolVersions("Python", pythonPins, python, add)
