@@ -1,8 +1,37 @@
-# Windows Setup Doctor
+<div align="center">
 
-<img src="extension/media/icon.png" width="96" height="96" alt="Windows Setup Doctor logo">
+<h1><img src="extension/media/icon.png" width="34" alt=""> Windows Setup Doctor</h1>
 
-**Find out why your project won't start on Windows, before changing your machine.**
+**Find out why your project won’t start on Windows, before changing your machine.**
+
+[Website](https://uniqueoss.com) · [Releases](https://github.com/uniqueopensource/windowssetupdoctor/releases) · [Issues](https://github.com/uniqueopensource/windowssetupdoctor/issues)
+
+[![Tests](https://github.com/uniqueopensource/windowssetupdoctor/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/uniqueopensource/windowssetupdoctor/actions/workflows/checks.yml)
+[![npm version](https://img.shields.io/npm/v/@unique50101/windowssetupdoctor?logo=npm&logoColor=white&label=npm&color=CB3837)](https://www.npmjs.com/package/@unique50101/windowssetupdoctor)
+[![GitHub stars](https://img.shields.io/github/stars/uniqueopensource/windowssetupdoctor?logo=github&label=stars&color=F5B301)](https://github.com/uniqueopensource/windowssetupdoctor/stargazers)
+[![License](https://img.shields.io/badge/license-MIT-2EA44F)](LICENSE)
+
+</div>
+
+**Windows (PowerShell)**
+
+```powershell
+irm https://raw.githubusercontent.com/uniqueopensource/windowssetupdoctor/main/install.ps1 | iex
+```
+
+**Windows (Command Prompt)**
+
+```bat
+powershell -ExecutionPolicy ByPass -c "irm https://raw.githubusercontent.com/uniqueopensource/windowssetupdoctor/main/install.ps1 | iex"
+```
+
+Works on a computer without Node.js or Python. Everything it needs comes along. Run it again any time to update.
+
+Then run it. If the command is not found, open a new terminal window first.
+
+```sh
+windowssetupdoctor scan --workspace .
+```
 
 If it explains a broken setup for you, please [star the repository](https://github.com/uniqueopensource/windowssetupdoctor) so other Windows developers can find it, and tell us what it caught in the [feedback thread](https://github.com/uniqueopensource/windowssetupdoctor/discussions/1).
 
