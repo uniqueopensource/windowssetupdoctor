@@ -8,7 +8,6 @@
 
 [![Tests](https://github.com/uniqueopensource/windowssetupdoctor/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/uniqueopensource/windowssetupdoctor/actions/workflows/checks.yml)
 [![npm version](https://img.shields.io/npm/v/@unique50101/windowssetupdoctor?logo=npm&logoColor=white&label=npm&color=CB3837)](https://www.npmjs.com/package/@unique50101/windowssetupdoctor)
-[![GitHub stars](https://img.shields.io/github/stars/uniqueopensource/windowssetupdoctor?logo=github&label=stars&color=F5B301)](https://github.com/uniqueopensource/windowssetupdoctor/stargazers)
 [![License](https://img.shields.io/badge/license-MIT-2EA44F)](LICENSE)
 
 </div>
