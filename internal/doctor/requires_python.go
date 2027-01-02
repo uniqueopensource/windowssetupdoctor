@@ -101,39 +101,40 @@ func tooDeep(data []byte) bool {
 	return false
 }
 
-func checkRequiresPython(root string, python Tool, add func(string, string, string, string, string)) {
+// An absent requirement is valid. A false result means it could not be read safely.
+func readPythonRequirement(root string) (string, bool) {
 	data, err := readConfig(root, "pyproject.toml")
 	if errors.Is(err, os.ErrNotExist) {
-		return
+		return "", true
 	}
+	if err != nil || tooDeep(data) {
+		return "", false
+	}
+	var config map[string]any
+	if _, err := toml.Decode(string(data), &config); err != nil {
+		return "", false
+	}
+	project, _ := config["project"].(map[string]any)
+	value, exists := project["requires-python"]
+	if !exists {
+		return "", true
+	}
+	spec, ok := value.(string)
+	return strings.TrimSpace(spec), ok
+}
+
+func checkRequiresPython(root string, python Tool, add func(string, string, string, string, string)) {
 	unverified := func() {
 		add("PYTHON_REQUIRES_UNVERIFIED", "info", "The Python requirement could not be verified",
 			"Comparing pyproject.toml requires a supported numeric requires-python specifier and recognizable Python file version.",
 			"Check the project's requires-python field and the interpreter selected by your Python manager.")
 	}
-	if err != nil || tooDeep(data) {
-		unverified()
-		return
-	}
-	var config map[string]any
-	if _, err := toml.Decode(string(data), &config); err != nil {
-		unverified()
-		return
-	}
-	project, ok := config["project"].(map[string]any)
-	if !ok {
-		return
-	}
-	value, exists := project["requires-python"]
-	if !exists {
-		return
-	}
-	spec, ok := value.(string)
+	spec, ok := readPythonRequirement(root)
 	if !ok {
 		unverified()
 		return
 	}
-	if strings.TrimSpace(spec) == "" {
+	if spec == "" {
 		return
 	}
 	have, known := pythonRelease(python.Version)

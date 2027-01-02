@@ -3,6 +3,7 @@ package doctor
 import (
 	"errors"
 	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -47,6 +48,33 @@ func pythonRelease(raw string) (release, bool) {
 		return release{}, false
 	}
 	return release{fields[0], fields[1], fields[2] / 1000}, true
+}
+
+// The presence of a regular uv.lock is enough. Lockfiles can exceed the
+// config read limit, and their contents cannot identify an installed Python.
+func isUVProject(root string) bool {
+	info, err := os.Lstat(filepath.Join(root, "uv.lock"))
+	return err == nil && info.Mode().IsRegular()
+}
+
+func uvPythonDetail(root string, python Tool) string {
+	detail := "uv can select a Python it manages outside PATH to meet the project's version requirements."
+	if python.Path != "" {
+		return detail + " This scan checks the Python on PATH."
+	}
+	detail = "No Python was found on this process's PATH. " + detail
+	if data, err := readConfig(root, ".python-version"); err == nil {
+		pin := strings.TrimSpace(string(data))
+		if _, n, ok := parseVersion(pin, true); ok && n > 0 && !strings.ContainsAny(pin, "vxX*") {
+			detail += " .python-version requests " + pin + "."
+		}
+	}
+	if spec, ok := readPythonRequirement(root); ok && spec != "" {
+		if _, known := requiresPythonMatches(release{}, spec); known {
+			detail += " pyproject.toml requires Python " + shortText(spec) + "."
+		}
+	}
+	return detail
 }
 
 func checkPythonPin(root string, python Tool, add func(string, string, string, string, string)) {
